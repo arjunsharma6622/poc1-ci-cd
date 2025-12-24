@@ -1,0 +1,47 @@
+name: POC-1 CI/CD
+
+on:
+  push:
+    branches:
+      - main
+
+env:
+  LOCATION: centralindia
+  APP_NAME: poc1-cicd-app
+  RG_NAME: rg-poc1-cicd-app
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repo
+      uses: actions/checkout@v4
+
+    - name: Azure Login
+      uses: azure/login@v2
+      with:
+        creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+    # Create Resource Group (subscription scope)
+    - name: Deploy Resource Group
+      run: |
+        az deployment sub create \
+          --location $LOCATION \
+          --template-file infra/rg.bicep \
+          --parameters appName=$APP_NAME location=$LOCATION
+
+    # Deploy App Infrastructure (RG scope)
+    - name: Deploy App Infrastructure
+      run: |
+        az deployment group create \
+          --resource-group $RG_NAME \
+          --template-file infra/main.bicep \
+          --parameters appName=$APP_NAME location=$LOCATION
+
+    # Deploy Application Code
+    - name: Deploy App
+      uses: azure/webapps-deploy@v3
+      with:
+        app-name: ${{ env.APP_NAME }}
+        package: app
